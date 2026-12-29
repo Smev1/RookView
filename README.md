@@ -54,18 +54,21 @@ Open `http://localhost:3000`.
 npm run build
 ```
 
-Upload the `dist/` folder to your host.
+Upload the `dist/` folder to any static host.
 
-If you host on GitHub Pages at `https://<user>.github.io/RookView/`, set the base path in `vite.config.js`:
+#### GitHub Pages
 
-```js
-export default defineConfig({
-  base: '/RookView/',
-  // ...
-});
-```
+The repo has a workflow at `.github/workflows/deploy-pages.yml`. It builds the app and deploys `dist/` to GitHub Pages on every push to `main`.
 
-Then run `npm run build` again.
+1. On GitHub, open **Settings → Pages**.
+2. Under **Build and deployment → Source**, pick **GitHub Actions**.
+3. Push to `main`, or run the **Deploy to GitHub Pages** workflow by hand.
+
+The site is then at `https://<user>.github.io/RookView/`.
+
+On GitHub Actions the config sets `base` to `/RookView/`. This makes the script, style, favicon and Stockfish files load from the right path. Local dev keeps `/`, so `http://localhost:3000` still works.
+
+If you rename the repo or use a custom domain, change `base` in `vite.config.js`.
 
 ## Using the app
 
