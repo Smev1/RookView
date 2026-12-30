@@ -73,17 +73,20 @@ function parseHeaderDate(headers) {
     return null;
   }
 
-  let hours = 0;
-  let minutes = 0;
-  let seconds = 0;
+  let timeParts = null;
   if (headers.UTCTime) {
-    const timeParts = headers.UTCTime.split(':').map(Number);
-    if (timeParts.length >= 2 && timeParts.every(Number.isFinite)) {
-      [hours = 0, minutes = 0, seconds = 0] = timeParts;
-    }
+    const parts = headers.UTCTime.split(':').map(Number);
+    if (parts.length >= 2 && parts.every(Number.isFinite)) timeParts = parts;
   }
 
-  return Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2], hours, minutes, seconds);
+  // With a time, the headers are UTC and the date shows in the viewer's local time.
+  // A date alone has no time zone, so keep it as a local calendar date.
+  if (timeParts) {
+    const [hours = 0, minutes = 0, seconds = 0] = timeParts;
+    return Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2], hours, minutes, seconds);
+  }
+
+  return new Date(dateParts[0], dateParts[1] - 1, dateParts[2]).getTime();
 }
 
 /** Convert an archive URL such as .../games/2026/12 into "December 2026". */
@@ -102,11 +105,11 @@ export function formatArchiveLabel(archiveUrl) {
 export function formatShortDate(timestamp) {
   if (!timestamp) return 'Unknown date';
 
+  // Show the date in the viewer's own time zone, so it matches the day they played.
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC',
   }).format(new Date(timestamp));
 }
 

@@ -76,7 +76,7 @@ function PreviewBoard() {
   );
 }
 
-export function Landing({ library, depth, onSearch, onPaste, onReview, onRetry }) {
+export function Landing({ library, depth, onSearch, onPaste, onReview, onRetry, onRefresh }) {
   const libraryRef = useRef(null);
   const searchRef = useRef(null);
   const inputRef = useRef(null);
@@ -159,6 +159,7 @@ export function Landing({ library, depth, onSearch, onPaste, onReview, onRetry }
               onSelectArchive={library.selectArchive}
               onReview={onReview}
               onRetry={onRetry}
+              onRefresh={onRefresh}
             />
           </section>
         ) : (

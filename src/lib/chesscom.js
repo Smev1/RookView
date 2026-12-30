@@ -48,7 +48,13 @@ function wait(ms, signal) {
  * Fetch JSON from Chess.com with a timeout and one polite retry for HTTP 429.
  * All errors are converted to ChessComError with a message that can be shown to the user.
  */
-async function fetchChessComJson(url, { signal, notFoundMessage, rateLimitMessage } = {}) {
+async function fetchChessComJson(
+  url,
+  { signal, notFoundMessage, rateLimitMessage, fresh = false } = {},
+) {
+  // `fresh` adds a throwaway query value to get past caches when the user asks for new games.
+  const requestUrl = fresh ? `${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}` : url;
+
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (signal?.aborted) throw abortError();
 
@@ -60,8 +66,9 @@ async function fetchChessComJson(url, { signal, notFoundMessage, rateLimitMessag
     try {
       let response;
       try {
-        response = await fetch(url, {
+        response = await fetch(requestUrl, {
           headers: { Accept: 'application/json' },
+          cache: 'no-store',
           signal: controller.signal,
         });
       } catch {
@@ -124,11 +131,12 @@ async function fetchChessComJson(url, { signal, notFoundMessage, rateLimitMessag
 }
 
 /** Fetch every monthly archive URL for a user. The API returns them oldest first. */
-export async function fetchArchives(username, signal) {
+export async function fetchArchives(username, signal, { fresh = false } = {}) {
   const data = await fetchChessComJson(
     `${API_BASE}/${encodeURIComponent(username)}/games/archives`,
     {
       signal,
+      fresh,
       notFoundMessage: `We could not find “${username}” on Chess.com. Check the spelling and try again.`,
     },
   );
@@ -137,9 +145,10 @@ export async function fetchArchives(username, signal) {
 }
 
 /** Fetch all games in one monthly archive. Archive URLs are requested one at a time. */
-export async function fetchArchiveGames(archiveUrl, signal) {
+export async function fetchArchiveGames(archiveUrl, signal, { fresh = false } = {}) {
   const data = await fetchChessComJson(archiveUrl, {
     signal,
+    fresh,
     notFoundMessage: 'That month’s archive is not available. Pick another month from the list.',
   });
 

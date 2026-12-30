@@ -311,6 +311,7 @@ export default function App() {
             onPaste={handlePaste}
             onReview={handleReviewFromBrowse}
             onRetry={handleRetryLibrary}
+            onRefresh={library.refresh}
           />
         ) : (
           <SignIn

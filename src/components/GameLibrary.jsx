@@ -224,6 +224,7 @@ export function GameLibrary({
   onSelectArchive,
   onReview,
   onRetry,
+  onRefresh,
 }) {
   const busy = status === 'loading_archives' || status === 'loading_games';
   const loadingArchives = status === 'loading_archives';
@@ -294,6 +295,18 @@ export function GameLibrary({
             <span className="shrink-0 rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] font-medium text-white/65">
               {games.length} {games.length === 1 ? 'game' : 'games'}
             </span>
+          ) : null}
+          {onRefresh ? (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={busy}
+              aria-label="Refresh games"
+              title="Fetch the latest games from Chess.com"
+              className="icon-button disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <RefreshCw size={14} className={busy ? 'animate-spin' : undefined} aria-hidden="true" />
+            </button>
           ) : null}
           <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
             <ArchiveSelect

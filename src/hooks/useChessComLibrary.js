@@ -39,7 +39,7 @@ export function useChessComLibrary() {
     return () => abortRef.current?.abort();
   }, []);
 
-  const search = useCallback(async (rawUsername) => {
+  const search = useCallback(async (rawUsername, { fresh = false } = {}) => {
     const username = String(rawUsername ?? '').trim().replace(/^@/, '');
     abortRef.current?.abort();
     const requestId = (requestIdRef.current += 1);
@@ -70,7 +70,7 @@ export function useChessComLibrary() {
     });
 
     try {
-      const archiveUrls = await fetchArchives(username, controller.signal);
+      const archiveUrls = await fetchArchives(username, controller.signal, { fresh });
       if (requestId !== requestIdRef.current) return;
 
       if (!archiveUrls.length) {
@@ -94,7 +94,7 @@ export function useChessComLibrary() {
         if (requestId !== requestIdRef.current) return;
 
         setState((prev) => ({ ...prev, selectedArchive: archiveUrl }));
-        const rawGames = await fetchArchiveGames(archiveUrl, controller.signal);
+        const rawGames = await fetchArchiveGames(archiveUrl, controller.signal, { fresh });
         if (requestId !== requestIdRef.current) return;
 
         const games = sortNewestFirst(
@@ -203,5 +203,11 @@ export function useChessComLibrary() {
     }
   }, []);
 
-  return { ...state, search, selectArchive };
+  // Fetch the latest months again, past browser and server caches.
+  const refresh = useCallback(() => {
+    if (!usernameRef.current) return Promise.resolve();
+    return search(usernameRef.current, { fresh: true });
+  }, [search]);
+
+  return { ...state, search, selectArchive, refresh };
 }
