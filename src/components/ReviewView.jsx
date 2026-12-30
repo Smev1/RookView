@@ -375,6 +375,10 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
 
   const showBestMove = Boolean(bestLine?.length);
   const showExplainBest = Boolean(variation?.best && !variation.explanation);
+  const moveBadge =
+    !variation && selectedMove
+      ? { square: selectedMove.to, classification: selectedMove.classification }
+      : null;
 
   const handleShowBestMove = useCallback(() => {
     if (!bestLine?.length) return;
@@ -536,10 +540,7 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
           flipped={orientation !== userColor}
           variation={variation}
           onExitVariation={handleExitVariation}
-          showBestMove={showBestMove}
-          onShowBestMove={handleShowBestMove}
-          showExplainBest={showExplainBest}
-          onExplainBestMove={handleExplainBestMove}
+          moveBadge={moveBadge}
           clockLabel={clockLabel}
         />
       </section>
@@ -560,6 +561,10 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
           onAction={handleRetry}
           actionBusy={loading}
           actionDisabled={loading}
+          showBestMove={showBestMove}
+          onShowBestMove={handleShowBestMove}
+          showExplainBest={showExplainBest}
+          onExplainBestMove={handleExplainBestMove}
         />
       </aside>
 

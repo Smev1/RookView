@@ -649,18 +649,21 @@ export function coachNote(move, { userColor = 'w' } = {}) {
   const prefix = isBadMove
     ? `${label} (−${Math.max(0, move.lossPawns).toFixed(1)})`
     : label;
+  const dropText = Math.max(0, move.winDrop).toFixed(1);
 
   let detail;
 
   switch (move.classification) {
     case 'brilliant':
-      detail = `${subject} found a sound sacrifice with ${move.san}, keeping ${possessive} winning chances.`;
+      detail = move.hanging
+        ? `${subject} found a sound sacrifice with ${move.san}. ${possessive === 'your' ? 'Your' : 'Their'} ${movedName} can be taken, but the move keeps real winning chances.`
+        : `${subject} found a sound sacrifice with ${move.san}, keeping ${possessive} winning chances.`;
       break;
     case 'best':
-      detail = `${subject} played the top engine move, ${move.san}.`;
+      detail = `${subject} played the top engine move, ${move.san}. It keeps ${possessive} position strong.`;
       break;
     case 'good':
-      detail = `${subject} kept the position on track; the top engine choice was ${best}.`;
+      detail = `${subject} played a good move, ${move.san}. It is close to the top engine choice, ${best}.`;
       break;
     default: {
       const movedValue = PIECE_VALUES[move.promotion || move.piece] ?? 0;
@@ -674,15 +677,15 @@ export function coachNote(move, { userColor = 'w' } = {}) {
       } else if (move.hanging && !capturedName) {
         detail = `${subject} hung ${possessive} ${movedName}; best move was ${best}.`;
       } else if (move.classification === 'inaccuracy') {
-        detail = `${subject} missed a more precise continuation; best move was ${best}.`;
+        detail = `${subject} missed a more precise continuation and lost ${dropText}% winning chances; best move was ${best}.`;
       } else if (move.moverWinBefore >= 50 && move.moverWinAfter < 50) {
         detail = `${subject} let the advantage slip; best move was ${best}.`;
       } else if (move.moverWinBefore >= 80) {
-        detail = `${subject} let a winning position slip; best move was ${best}.`;
+        detail = `${subject} let a winning position slip and lost ${dropText}% winning chances; best move was ${best}.`;
       } else if (move.moverWinAfter <= 20) {
         detail = `${subject} walked into a losing position; best move was ${best}.`;
       } else {
-        detail = `${subject} missed a much stronger continuation; best move was ${best}.`;
+        detail = `${subject} missed a much stronger continuation and lost ${dropText}% winning chances; best move was ${best}.`;
       }
       break;
     }

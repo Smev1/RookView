@@ -6,14 +6,13 @@ import {
   ChevronsLeft,
   ChevronsRight,
   FlipHorizontal2,
-  Lightbulb,
   Pause,
   Play,
-  Sparkles,
   Undo2,
 } from 'lucide-react';
 import { winProbability } from '../lib/analysis.js';
 import { diffBoardMoves, squareToBoardPosition } from '../lib/boardSlide.js';
+import { CLASS_UI } from '../lib/classUi.js';
 import {
   BOARD_DARK,
   BOARD_LIGHT,
@@ -271,10 +270,7 @@ export function BoardStage({
   flipped,
   variation,
   onExitVariation,
-  showBestMove = false,
-  onShowBestMove,
-  showExplainBest = false,
-  onExplainBestMove,
+  moveBadge = null,
   clockLabel = '',
 }) {
   const [shownFen, setShownFen] = useState(fen);
@@ -388,6 +384,36 @@ export function BoardStage({
         <EvalBar evaluation={evaluation} exploring={exploring} />
         <div className="relative aspect-square min-w-0 flex-1 overflow-hidden rounded-[3px] border-2 border-[#1b1a18] bg-[#1b1a18]">
           <Chessboard options={boardOptions} />
+          {moveBadge
+            ? (() => {
+                const pos = squareToBoardPosition(moveBadge.square, orientation);
+                const ui = CLASS_UI[moveBadge.classification];
+                if (!pos || !ui) return null;
+                const BadgeIcon = ui.Icon;
+
+                return (
+                  <span
+                    role="img"
+                    aria-label={`${ui.label} move`}
+                    className="pointer-events-none absolute z-30 flex items-center justify-center rounded-full"
+                    style={{
+                      left: `${(pos.col + 1) * 12.5 - 4.6}%`,
+                      top: `${pos.row * 12.5 + 0.5}%`,
+                      width: '4.1%',
+                      height: '4.1%',
+                      backgroundColor: ui.hex,
+                      boxShadow: '0 0 0 1px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.35)',
+                    }}
+                  >
+                    <BadgeIcon
+                      className="h-[70%] w-[70%] text-white"
+                      strokeWidth={2.8}
+                      aria-hidden="true"
+                    />
+                  </span>
+                );
+              })()
+            : null}
           {slide ? (
             <>
               <style>
@@ -433,30 +459,6 @@ export function BoardStage({
       </div>
 
       <PlayerBar player={bottomPlayer} clockLabel={clockLabel} />
-
-      {showBestMove || showExplainBest ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onShowBestMove}
-            disabled={!showBestMove}
-            className="btn-stone h-9 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <Lightbulb size={13} aria-hidden="true" />
-            Best Move
-          </button>
-          {showExplainBest ? (
-            <button
-              type="button"
-              onClick={onExplainBestMove}
-              className="btn-stone h-9 px-3 text-xs"
-            >
-              <Sparkles size={13} aria-hidden="true" />
-              Explain it
-            </button>
-          ) : null}
-        </div>
-      ) : null}
 
       {variation ? (
         <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-green/35 bg-[#22301b] px-3 py-2">

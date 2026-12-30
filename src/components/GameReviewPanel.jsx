@@ -1,4 +1,4 @@
-import { Award, LoaderCircle, Sparkles } from 'lucide-react';
+import { Award, Lightbulb, LoaderCircle, Sparkles } from 'lucide-react';
 import { CLASSIFICATIONS, estimateGameRating, reviewPointers } from '../lib/analysis.js';
 import { CLASS_UI } from '../lib/classUi.js';
 import { CoachAvatar } from './CoachAvatar.jsx';
@@ -171,6 +171,10 @@ export function GameReviewPanel({
   onAction,
   actionBusy = false,
   actionDisabled = false,
+  showBestMove = false,
+  onShowBestMove,
+  showExplainBest = false,
+  onExplainBestMove,
 }) {
   const whiteName = game?.white?.username || '';
   const blackName = game?.black?.username || '';
@@ -245,6 +249,31 @@ export function GameReviewPanel({
           <p className="text-[13px] font-medium leading-snug text-[#262421]">{coachText}</p>
         </div>
       </section>
+
+      {showBestMove || showExplainBest ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-14">
+          {showBestMove ? (
+            <button
+              type="button"
+              onClick={onShowBestMove}
+              className="btn-stone h-9 px-3 text-xs"
+            >
+              <Lightbulb size={13} aria-hidden="true" />
+              Best Move
+            </button>
+          ) : null}
+          {showExplainBest ? (
+            <button
+              type="button"
+              onClick={onExplainBestMove}
+              className="btn-stone h-9 px-3 text-xs"
+            >
+              <Sparkles size={13} aria-hidden="true" />
+              Explain it
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-4">
         <EvalGraph
