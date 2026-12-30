@@ -4,7 +4,10 @@ import { AlertTriangle, ArrowLeft } from 'lucide-react';
 import {
   BAD_CLASSIFICATIONS,
   PIECE_VALUES,
+  bestLineFromPv,
   coachNote,
+  explainBestMove,
+  moveToUci,
   parseGame,
 } from '../lib/analysis.js';
 import { analyzeGame } from '../lib/engine.js';
@@ -13,14 +16,14 @@ import { GameReviewPanel } from './GameReviewPanel.jsx';
 import { MoveList } from './MoveList.jsx';
 
 const REPLAY_INTERVAL_MS = 850;
+// Best line: the best move plus the engine's next few replies.
+const BEST_LINE_PLIES = 5;
+const BEST_LINE_STEP_MS = 650;
 
 const HIGHLIGHT_PLAYED =
   'linear-gradient(rgba(255, 213, 79, 0.55), rgba(255, 213, 79, 0.55))';
-const HIGHLIGHT_BEST =
-  'linear-gradient(rgba(47, 181, 224, 0.55), rgba(47, 181, 224, 0.55))';
 const HIGHLIGHT_CHECK =
   'radial-gradient(circle, rgba(229, 72, 77, 1) 0%, rgba(229, 72, 77, 0.5) 44%, rgba(229, 72, 77, 0) 72%)';
-const BEST_MOVE_ARROW_COLOR = '#2fb5e0';
 
 /**
  * The full review workspace for one game: local Stockfish analysis, board column
@@ -165,6 +168,22 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
     [report],
   );
 
+  // Play out the rest of the best line one move at a time.
+  useEffect(() => {
+    const queue = variation?.queue;
+    if (!queue?.length) return undefined;
+
+    const timer = window.setTimeout(() => {
+      setVariation((prev) => {
+        if (!prev || prev.queue !== queue) return prev;
+        const [next, ...rest] = prev.queue;
+        return { ...prev, moves: [...prev.moves, next], fen: next.after, queue: rest };
+      });
+    }, BEST_LINE_STEP_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [variation]);
+
   const togglePlay = useCallback(() => {
     if (!report) return;
 
@@ -307,18 +326,6 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
     } else if (selectedMove) {
       styles[selectedMove.from] = { backgroundImage: HIGHLIGHT_PLAYED };
       styles[selectedMove.to] = { backgroundImage: HIGHLIGHT_PLAYED };
-
-      if (
-        BAD_CLASSIFICATIONS.includes(selectedMove.classification) &&
-        selectedMove.bestUci
-      ) {
-        const from = selectedMove.bestUci.slice(0, 2);
-        const to = selectedMove.bestUci.slice(2, 4);
-        if (from && to && from !== to) {
-          styles[from] = { backgroundImage: HIGHLIGHT_BEST };
-          styles[to] = { backgroundImage: HIGHLIGHT_BEST };
-        }
-      }
     }
 
     if (displayFen) {
@@ -344,21 +351,63 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
     return styles;
   }, [variation, selectedMove, displayFen]);
 
-  const arrows = useMemo(() => {
-    if (variation || !selectedMove) return [];
-    if (
-      !BAD_CLASSIFICATIONS.includes(selectedMove.classification) ||
-      !selectedMove.bestUci
-    ) {
-      return [];
-    }
+  // A Best Move button replaces the old blue arrow. It is offered for the user's
+  // bad moves, where the engine found a clearly better move.
+  const canShowBestMove = Boolean(
+    report &&
+      selectedMove &&
+      !variation &&
+      BAD_CLASSIFICATIONS.includes(selectedMove.classification) &&
+      selectedMove.bestUci &&
+      selectedMove.bestUci !== moveToUci(selectedMove),
+  );
 
-    const startSquare = selectedMove.bestUci.slice(0, 2);
-    const endSquare = selectedMove.bestUci.slice(2, 4);
-    if (!startSquare || !endSquare || startSquare === endSquare) return [];
+  const bestLine = useMemo(() => {
+    if (!canShowBestMove) return null;
+    const before = report.evaluations[selectedIndex];
+    if (!before?.bestMove) return null;
+    const pv =
+      before.pv && before.pv.split(/\s+/)[0] === before.bestMove
+        ? before.pv
+        : before.bestMove;
+    return bestLineFromPv(report.positions[selectedIndex], pv, BEST_LINE_PLIES);
+  }, [canShowBestMove, report, selectedIndex]);
 
-    return [{ startSquare, endSquare, color: BEST_MOVE_ARROW_COLOR }];
-  }, [variation, selectedMove]);
+  const showBestMove = Boolean(bestLine?.length);
+  const showExplainBest = Boolean(variation?.best && !variation.explanation);
+
+  const handleShowBestMove = useCallback(() => {
+    if (!bestLine?.length) return;
+    setIsPlaying(false);
+    setVariation({
+      label: 'Best line',
+      fen: bestLine[0].after,
+      moves: [bestLine[0]],
+      startPly: selectedIndex,
+      best: true,
+      line: bestLine,
+      explanation: null,
+      queue: [],
+    });
+  }, [bestLine, selectedIndex]);
+
+  const handleExplainBestMove = useCallback(() => {
+    if (!variation?.best || variation.explanation || !report) return;
+    const index = variation.startPly;
+    setVariation((prev) =>
+      prev?.best
+        ? {
+            ...prev,
+            explanation: explainBestMove(
+              report.moves[index],
+              report.evaluations[index],
+              prev.line[0],
+            ),
+            queue: prev.line.slice(1),
+          }
+        : prev,
+    );
+  }, [variation, report]);
 
   const handleExitVariation = useCallback(() => {
     setVariation(null);
@@ -429,8 +478,11 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
   } else if (!report) {
     panelCoach = 'Coach is preparing a fresh review of your game…';
   } else if (exploring) {
-    panelCoach =
-      'Exploring a variation. Drag pieces to keep trying moves, or choose Back to game to see the engine notes again.';
+    panelCoach = variation.explanation
+      ? variation.explanation
+      : variation.best
+        ? `Best move: ${variation.moves[0]?.san}. Choose Explain it to see the line and why it is best.`
+        : 'Exploring a variation. Drag pieces to keep trying moves, or choose Back to game to see the engine notes again.';
   } else if (!selectedMove) {
     panelCoach =
       'Starting position. Press the right arrow or choose Replay to step through the game.';
@@ -467,7 +519,6 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
           fen={displayFen}
           orientation={orientation}
           squareStyles={squareStyles}
-          arrows={arrows}
           allowDragging={ready}
           onPieceDrop={handlePieceDrop}
           evaluation={report ? report.evaluations[currentPly] : null}
@@ -485,6 +536,10 @@ export function ReviewView({ game, depth, onBack, keyboardDisabled = false }) {
           flipped={orientation !== userColor}
           variation={variation}
           onExitVariation={handleExitVariation}
+          showBestMove={showBestMove}
+          onShowBestMove={handleShowBestMove}
+          showExplainBest={showExplainBest}
+          onExplainBestMove={handleExplainBestMove}
           clockLabel={clockLabel}
         />
       </section>

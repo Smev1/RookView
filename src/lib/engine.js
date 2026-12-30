@@ -290,6 +290,7 @@ export async function analyzeGame({ pgn, parsed, depth, signal, onProgress }) {
         evaluations.push({
           ...score,
           bestMove: raw.bestMove,
+          pv: raw.pv || null,
           depth: raw.depth,
           terminal: null,
         });

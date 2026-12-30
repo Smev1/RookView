@@ -6,8 +6,10 @@ import {
   ChevronsLeft,
   ChevronsRight,
   FlipHorizontal2,
+  Lightbulb,
   Pause,
   Play,
+  Sparkles,
   Undo2,
 } from 'lucide-react';
 import { winProbability } from '../lib/analysis.js';
@@ -21,6 +23,7 @@ import { playPieceMoveSound } from '../lib/sound.js';
 
 const BOARD_ID = 'review-board';
 const SLIDE_DURATION_MS = 190;
+const EMPTY_ARROWS = [];
 
 const CAPTURED_GLYPHS = {
   // Pieces captured by White are Black pieces (filled glyphs).
@@ -250,7 +253,7 @@ export function BoardStage({
   fen,
   orientation,
   squareStyles,
-  arrows,
+  arrows = EMPTY_ARROWS,
   allowDragging,
   onPieceDrop,
   evaluation,
@@ -268,6 +271,10 @@ export function BoardStage({
   flipped,
   variation,
   onExitVariation,
+  showBestMove = false,
+  onShowBestMove,
+  showExplainBest = false,
+  onExplainBestMove,
   clockLabel = '',
 }) {
   const [shownFen, setShownFen] = useState(fen);
@@ -427,10 +434,34 @@ export function BoardStage({
 
       <PlayerBar player={bottomPlayer} clockLabel={clockLabel} />
 
+      {showBestMove || showExplainBest ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onShowBestMove}
+            disabled={!showBestMove}
+            className="btn-stone h-9 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Lightbulb size={13} aria-hidden="true" />
+            Best Move
+          </button>
+          {showExplainBest ? (
+            <button
+              type="button"
+              onClick={onExplainBestMove}
+              className="btn-stone h-9 px-3 text-xs"
+            >
+              <Sparkles size={13} aria-hidden="true" />
+              Explain it
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {variation ? (
         <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-green/35 bg-[#22301b] px-3 py-2">
           <p className="min-w-0 truncate text-xs font-medium text-[#b7dd8c]">
-            <span className="font-bold">Exploring</span>{' '}
+            <span className="font-bold">{variation.label || 'Exploring'}</span>{' '}
             <span className="font-mono">{variation.moves.map((move) => move.san).join(' ')}</span>
           </p>
           <button

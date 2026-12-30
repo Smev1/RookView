@@ -330,6 +330,88 @@ export function uciToSan(fen, uci) {
   }
 }
 
+/**
+ * Turn the engine's UCI principal variation into verbose moves from `fen`.
+ * Stops at the first move that cannot be played. Returns up to `limit` moves.
+ */
+export function bestLineFromPv(fen, pv, limit = 5) {
+  if (!fen || !pv) return [];
+
+  try {
+    const chess = new Chess(fen);
+    const moves = [];
+
+    for (const uci of String(pv).trim().split(/\s+/).slice(0, limit)) {
+      if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) break;
+      const move = chess.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci[4] || undefined,
+      });
+      if (!move) break;
+      moves.push(move);
+    }
+
+    return moves;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Plain-language reason why the engine's best move is better than the move played.
+ * `before` is the evaluation of the position before the played move and
+ * `bestMoveVerbose` is the first move of the best line.
+ */
+export function explainBestMove(move, before, bestMoveVerbose) {
+  if (!move || !before || !bestMoveVerbose) return null;
+
+  const side = move.color === 'w' ? 'White' : 'Black';
+  const best = bestMoveVerbose.san;
+  const movedName = PIECE_NAMES[move.promotion || move.piece] || 'piece';
+  const capturedName = bestMoveVerbose.captured
+    ? PIECE_NAMES[bestMoveVerbose.captured]
+    : null;
+  const pawns = evaluationToPawns(before, move.color);
+
+  if (before.mate !== null && before.mate !== undefined && before.mateWinner === move.color) {
+    const mateIn = before.mate;
+    return `Best move: ${best}. It forces checkmate in ${mateIn} ${mateIn === 1 ? 'move' : 'moves'}.`;
+  }
+
+  let reason;
+  if (best.endsWith('#')) {
+    reason = 'It gives checkmate.';
+  } else if (move.hanging && bestMoveVerbose.from === move.to) {
+    reason = `It saves your ${movedName} from being taken.`;
+  } else if (move.hanging) {
+    reason = `It avoids losing your ${movedName}.`;
+  } else if (capturedName) {
+    reason = `It takes the ${capturedName}.`;
+  } else if (best.endsWith('+')) {
+    reason = 'It gives check.';
+  } else if (bestMoveVerbose.san === 'O-O' || bestMoveVerbose.san === 'O-O-O') {
+    reason = 'It moves your king to safety.';
+  } else {
+    reason = 'It improves your position.';
+  }
+
+  let outlook;
+  if (pawns >= 2) {
+    outlook = `It keeps a winning position for ${side}.`;
+  } else if (pawns >= 0.7) {
+    outlook = `It keeps a clear advantage for ${side}.`;
+  } else if (pawns > -0.7) {
+    outlook = 'It keeps the game about even.';
+  } else if (pawns > -2) {
+    outlook = 'It makes the best of a difficult position.';
+  } else {
+    outlook = 'It is the hardest move for your opponent to meet.';
+  }
+
+  return `Best move: ${best}. ${reason} ${outlook}`;
+}
+
 /** Find a legal capture of the piece that just moved. Used for coaching and sacrifices. */
 export function findHangingCapture(move) {
   if (move.piece === 'k') return null;
