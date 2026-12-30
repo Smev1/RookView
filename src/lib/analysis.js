@@ -87,15 +87,42 @@ export function parseGame(pgn) {
     throw new Error('Only standard chess games can be analyzed.');
   }
 
-  const moves = chess.history({ verbose: true });
-  if (!moves.length) {
+  const history = chess.history({ verbose: true });
+  if (!history.length) {
     throw new Error('This PGN has no moves to analyze.');
   }
+
+  // Clock comments look like {[%clk 0:02:58]}. They belong to the position after the move.
+  const clockByFen = new Map();
+  for (const entry of chess.getComments?.() ?? []) {
+    const match = /\[%clk\s+([^\]]+)\]/.exec(entry.comment);
+    const clock = match ? formatClockTime(match[1]) : null;
+    if (clock) clockByFen.set(entry.fen, clock);
+  }
+  const moves = history.map((move) => ({
+    ...move,
+    clock: clockByFen.get(move.after) ?? null,
+  }));
 
   const startFen = moves[0].before || START_FEN;
   const positions = [startFen, ...moves.map((move) => move.after)];
 
   return { headers, startFen, moves, positions };
+}
+
+/** Turn a PGN clock value (H:MM:SS or H:MM:SS.t) into a short label like 2:58 or 1:02:03. */
+export function formatClockTime(raw) {
+  const match = /^(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/.exec(String(raw ?? '').trim());
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = Number(match[3]);
+  if (minutes > 59 || seconds >= 60) return null;
+
+  const secText = match[3].padStart(2, '0');
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${secText}`;
+  return `${minutes}:${secText}`;
 }
 
 /**

@@ -13,9 +13,13 @@ function MoveButton({ move, index, selected, onSelect, buttonRef }) {
       ref={buttonRef}
       type="button"
       onClick={() => onSelect(index)}
-      aria-label={`Move ${moveNumber}${suffix} ${move.san}, ${ui.label}`}
+      aria-label={`Move ${moveNumber}${suffix} ${move.san}, ${ui.label}${
+        move.clock ? `, ${move.clock} left` : ''
+      }`}
       aria-current={selected ? 'true' : undefined}
-      title={`${ui.label}${isBadMove ? ` (−${move.lossPawns.toFixed(1)})` : ''}`}
+      title={`${ui.label}${isBadMove ? ` (−${move.lossPawns.toFixed(1)})` : ''}${
+        move.clock ? ` · ${move.clock} left` : ''
+      }`}
       className={`flex min-w-0 items-center gap-1.5 rounded px-2 py-1.5 text-left transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-white/60 ${
         selected ? 'bg-[#46423e] text-white' : 'text-white/70 hover:bg-white/[0.06] hover:text-white'
       }`}
@@ -28,6 +32,11 @@ function MoveButton({ move, index, selected, onSelect, buttonRef }) {
         aria-hidden="true"
       />
       <span className="truncate font-mono text-xs font-medium">{move.san}</span>
+      {move.clock ? (
+        <span className="ml-auto shrink-0 font-mono text-[10px] tabular-nums text-white/40">
+          {move.clock}
+        </span>
+      ) : null}
     </button>
   );
 }
